@@ -134,7 +134,10 @@ def get_recall_results(election_id: int | None = None) -> pd.DataFrame:
 def get_election_by_id(election_id: int) -> dict | None:
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT * FROM elections WHERE election_id = ?", (election_id,)
+            "SELECT e.*, rs.source_url AS results_source_url, rs.data_time AS results_data_time, "
+            "rs.note AS results_note "
+            "FROM elections e LEFT JOIN result_sources rs ON rs.election_id = e.election_id "
+            "WHERE e.election_id = ?", (election_id,)
         ).fetchone()
         return dict(row) if row else None
 

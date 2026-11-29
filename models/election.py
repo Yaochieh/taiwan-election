@@ -12,6 +12,10 @@ class Election(BaseModel):
     status: str
     description: str | None = None
     theme_id: str | None = None
+    # 開票結果非選舉資料庫審定版時的來源（例：2026 開票當晚計票資訊）
+    results_source_url: str | None = None
+    results_data_time: str | None = None
+    results_note: str | None = None
 
 
 class ElectionDetail(Election):

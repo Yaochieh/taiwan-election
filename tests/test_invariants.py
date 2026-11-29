@@ -293,3 +293,25 @@ def test_council_results_one_row_per_candidate(conn):
         assert not r["raw"], f"{r['name']} 有未解析選區代碼"
     assert got["111年直轄市議員選舉"]["won"] == 376
     assert got["111年縣市議員選舉"]["won"] == 530
+
+
+def test_2026_local_results(conn):
+    """2026 地方選舉（import_2026_live_results.py，中選會計票資訊）：
+    每位候選人恰一筆得票；當選數＝計票網「◎／●」合計：直轄市長 6、縣市長 16、
+    直轄市議員 381（區域 356、山地 13、平地 12）、縣市議員 538；議員每區當選數＝公告應選名額；
+    且都有來源紀錄。"""
+    expected = {77: 6, 78: 16, 79: 356, 80: 13, 81: 12, 82: 538}
+    for eid, won in expected.items():
+        n, c, w, cands = conn.execute(
+            """SELECT COUNT(*), COUNT(DISTINCT candidate_id), SUM(elected),
+                      (SELECT COUNT(*) FROM candidates WHERE election_id=?)
+               FROM election_results WHERE election_id=?""", (eid, eid)).fetchone()
+        assert n == c == cands, (eid, n, c, cands)
+        assert w == won, (eid, w, won)
+        assert conn.execute("SELECT 1 FROM result_sources WHERE election_id=?", (eid,)).fetchone(), eid
+    off = conn.execute(
+        """SELECT r.district, SUM(r.elected), d.seats FROM election_results r
+           JOIN election_districts d ON d.election_id = r.election_id AND d.district = r.district
+           WHERE r.election_id BETWEEN 79 AND 82 GROUP BY r.election_id, r.district
+           HAVING SUM(r.elected) != d.seats""").fetchall()
+    assert off == [], off
