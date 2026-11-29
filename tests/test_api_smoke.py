@@ -97,7 +97,8 @@ def test_election_milestones():
     不斷言精確筆數——里程碑會隨選務進度增補（例：2026-09 加入登記完成統計），
     硬編數字只會製造假性失敗。改為檢查結構與必要項目。
     """
-    r = client.get("/elections/milestones")
+    # 指定投票日：不帶參數時回傳「下一個」未來投票日，2026-11-28 投完票後就是空的
+    r = client.get("/elections/milestones", params={"vote_date": "2026-11-28"})
     assert r.status_code == 200
     rows = r.json()
     assert len(rows) >= 12
