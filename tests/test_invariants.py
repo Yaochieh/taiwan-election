@@ -270,10 +270,12 @@ def test_election_districts_match_announcement(conn):
 
 
 def test_village_chiefs_have_roster_source(conn):
-    """村里長（登記名冊匯入）：每筆都標來源與登記標記。"""
+    """村里長：每筆都標來源；登記名冊匯入的要有登記標記，
+    開票後依計票網補入的（official_source 為 vote.cec.gov.tw 頁面）不需要。"""
     bad = conn.execute("""SELECT c.candidate_id FROM candidates c JOIN elections e USING (election_id)
                           WHERE e.type='village_chief' AND (c.official_source IS NULL
-                                OR c.background IS NOT '[登記中未經審定]')""").fetchall()
+                                OR (c.background IS NOT '[登記中未經審定]'
+                                    AND c.official_source NOT LIKE 'https://vote.cec.gov.tw/%'))""").fetchall()
     assert not bad, f"村里長缺來源或標記：{[r[0] for r in bad][:10]}"
 
 
@@ -315,3 +317,23 @@ def test_2026_local_results(conn):
            WHERE r.election_id BETWEEN 79 AND 82 GROUP BY r.election_id, r.district
            HAVING SUM(r.elected) != d.seats""").fetchall()
     assert off == [], off
+
+
+def test_2026_village_results(conn):
+    """2026 村里長（import_2026_village_results.py，中選會計票資訊）：
+    7,781 村里中 7,767 里有當選人（另 9 里同票待抽籤、5 里計票網仍是測試資料或未完成）；
+    每村里最多 1 人當選、每人最多一筆得票、得票列都對得到候選人；有來源紀錄。"""
+    n, c, w = conn.execute(
+        "SELECT COUNT(*), COUNT(DISTINCT candidate_id), SUM(elected) FROM election_results WHERE election_id=92"
+    ).fetchone()
+    assert n == c and w == 7767, (n, c, w)
+    multi = conn.execute(
+        """SELECT district FROM election_results WHERE election_id=92
+           GROUP BY district HAVING SUM(elected) > 1""").fetchall()
+    assert multi == [], multi
+    orphan = conn.execute(
+        """SELECT r.candidate_id FROM election_results r LEFT JOIN candidates c
+           ON c.candidate_id = r.candidate_id AND c.election_id = 92 AND c.district = r.district
+           WHERE r.election_id = 92 AND c.candidate_id IS NULL""").fetchall()
+    assert orphan == [], orphan[:5]
+    assert conn.execute("SELECT 1 FROM result_sources WHERE election_id=92").fetchone()
