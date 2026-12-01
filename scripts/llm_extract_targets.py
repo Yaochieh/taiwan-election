@@ -2,7 +2,7 @@
 
 不修改 content，只增 platform_targets。
 
-用法：python scripts/llm_extract_targets.py [--limit N] [--dry-run]
+用法：python scripts/llm_extract_targets.py [--limit N] [--dry-run] [--election ID ...] [--winners-only]
 """
 import argparse
 import json
@@ -58,7 +58,7 @@ SYSTEM = """你會收到一位台灣選舉候選人已整理的政見清單。
 
 def extract(person: str, content: str) -> dict:
     msg = client.messages.create(
-        model=MODEL, max_tokens=2000, system=SYSTEM,
+        model=MODEL, max_tokens=8000, system=SYSTEM,
         messages=[{
             "role": "user",
             "content": f"候選人：{person}\n\n政見清單：\n{content}",
@@ -70,18 +70,28 @@ def extract(person: str, content: str) -> dict:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        return {"items": []}
+        # 曾因 max_tokens 太小截斷 JSON、靜默回傳 0 條；改成明確報錯
+        raise RuntimeError(f"JSON 解析失敗（stop_reason={msg.stop_reason}）")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--election", type=int, nargs="*", default=[], help="只做這些 election_id")
+    ap.add_argument("--winners-only", action="store_true", help="只做當選人（落選政見不追蹤）")
     args = ap.parse_args()
+    extra, params = "", []
+    if args.election:
+        extra += f" AND p.election_id IN ({','.join('?' * len(args.election))})"
+        params += args.election
+    if args.winners_only:
+        extra += """ AND EXISTS (SELECT 1 FROM election_results er WHERE er.candidate_id = p.candidate_id
+                                 AND er.election_id = p.election_id AND er.elected = 1)"""
     conn = sqlite3.connect(DB)
     conn.row_factory = sqlite3.Row
     # 找出有政見 + 沒抽過 target 的 (candidate, election)
-    rows = conn.execute("""
+    rows = conn.execute(f"""
         SELECT p.platform_id, p.candidate_id, p.election_id, p.content,
                c.name AS candidate_name, e.date, e.name AS election_name, e.description
         FROM platforms p
@@ -93,9 +103,9 @@ def main():
             SELECT 1 FROM platform_targets pt
             WHERE pt.person_name = c.name AND pt.election_id = p.election_id
               AND pt.auto_extracted = 1 AND pt.tense IS NOT NULL
-          )
+          ){extra}
         ORDER BY e.date DESC, p.candidate_id, p.seq
-    """).fetchall()
+    """, params).fetchall()
     # 按 (candidate, election) group 起來
     groups = {}
     for r in rows:
@@ -138,8 +148,8 @@ def main():
                         """INSERT INTO platform_targets
                            (person_name, election_id, category, title, description,
                             metric_unit, target_value, source_platform_id,
-                            auto_extracted, tense, verification_status)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+                            auto_extracted, tense, verification_status, extraction_method)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'llm')""",
                         (g["candidate_name"], g["election_id"], it.get("topic"),
                          (it.get("title") or "")[:120], it.get("description"),
                          it.get("unit"), it.get("value"), g["first_pid"],
