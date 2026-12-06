@@ -69,6 +69,10 @@ def record_announce(conn, target_id: int, value: float, as_of: str, source_url: 
 
 # 來源網域 → (publisher, source_type, authority_level 1官方/2監督/3媒體/4其他)
 _DOMAIN_AUTH: list[tuple[str, tuple[str, str, int]]] = [
+    # 由具體到一般：先比對機關網域，再落到 .gov.tw
+    ("nhi.gov.tw", ("衛生福利部中央健康保險署", "gov_open_data", 1)),
+    ("health.ntpc.gov.tw", ("新北市政府衛生局", "gov_open_data", 1)),
+    ("ntpc.gov.tw", ("新北市政府", "gov_open_data", 1)),
     (".gov.tw", ("政府機關", "gov_open_data", 1)),
     (".gov.taipei", ("臺北市政府", "gov_open_data", 1)),
     ("tn.edu.tw", ("臺南市政府教育局", "gov_open_data", 1)),
@@ -314,6 +318,33 @@ def fetch_hsinchu_city_social_housing():
     return float(v["總計"]), MOI_SH_URL, note, _sh_breakdown(v, True)
 
 
+NHI_BEDS_URL = "https://info.nhi.gov.tw/api/iode0000s01/Dataset?rId=A21030000I-D02001-01A"
+
+
+def fetch_ntuh_yunlin_beds():
+    """台大雲林分院病床（target 3860 劉建國「斗六＋虎尾 1,500床」）。
+
+    來源：健保署「全民健保特約醫院之保險病床比率」（data.gov.tw/dataset/9402，月資料）。
+    口徑：急性病床數＋慢性病床數；不含加護等特殊病床、不分院區（兩院區共用機構代碼
+    0439010518）。院方自述總床數含特殊病床，比此數高，note 揭露。
+    """
+    import csv
+    import io
+    req = urllib.request.Request(NHI_BEDS_URL, headers={"User-Agent": "Mozilla/5.0"})
+    text = urllib.request.urlopen(req, timeout=60).read().decode("utf-8-sig")
+    rows = [r for r in csv.DictReader(io.StringIO(text))
+            if r["機構代碼"].lstrip("0") == "439010518"]
+    if not rows:
+        raise RuntimeError("健保署病床表找不到台大雲林分院（機構代碼 0439010518）")
+    r = max(rows, key=lambda x: int(x["統計年月"]))
+    acute, chronic = int(r["急性病床數"]), int(r["慢性病床數"])
+    ym = r["統計年月"]
+    note = (f"健保署特約醫院保險病床比率（統計年月 {ym}）台大雲林分院急性病床 {acute}"
+            f"＋慢性病床 {chronic}。不含加護等特殊病床、斗六虎尾合計（同一機構代碼）")
+    breakdown = [("急性病床", acute, 1), ("慢性病床", chronic, 1)]
+    return float(acute + chronic), NHI_BEDS_URL, note, breakdown
+
+
 def fetch_moea_renewable_share() -> tuple[float, str, str]:
     """經濟部能源署發電概況頁：再生能源占比（靜態HTML句型解析）。"""
     import re
@@ -336,6 +367,7 @@ FETCHERS = {
     "taichung_social_housing": fetch_taichung_social_housing, # target 3297 盧秀燕
     "taoyuan_social_housing": fetch_taoyuan_social_housing,   # target 3647 張善政（2026 當選）
     "hsinchu_city_social_housing": fetch_hsinchu_city_social_housing,  # target 4124 高虹安（2026 當選）
+    "ntuh_yunlin_beds": fetch_ntuh_yunlin_beds,               # target 3860 劉建國（2026 當選）
     # target 813「再生能源 60–70%」於 2026-10-27 刪除：公報全文無此承諾（腦補殘留）
     "moea_renewable_share": fetch_moea_renewable_share,
 }
@@ -348,6 +380,7 @@ ROUTINE_FETCHES = [
     ("taichung_social_housing", 3297),
     ("taoyuan_social_housing", 3647),
     ("hsinchu_city_social_housing", 4124),
+    ("ntuh_yunlin_beds", 3860),
 ]
 
 

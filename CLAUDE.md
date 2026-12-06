@@ -271,7 +271,12 @@ git add data/db.sqlite && git commit && git push
 `web-production-f7c522.up.railway.app`、GitHub 連結都還在，選 Hobby（$5/月，
 不休眠）就能切回去，前端改回原網址即可。$5 Railway 比 $7 Render Starter 划算。
 
-其他自動化：`.github/workflows/track-progress.yml` 每日抓旗艦承諾進度開 PR。
+其他自動化：旗艦承諾進度改在**本機**每週一 10:00 跑（launchd
+`~/Library/LaunchAgents/tw.zhengzhi.track-progress.plist` → `scripts/run_progress_local.sh`，
+獨立 worktree `~/.cache/taiwan-election-progress`，有變動才開 PR，log 在
+`~/Library/Logs/taiwan-election-progress.log`）。GitHub runner IP 被 pip.moi.gov.tw 擋
+（2026-11-06 起），`track-progress.yml` 只留手動觸發。抓取清單在
+`track_target_progress.py` 的 `ROUTINE_FETCHES`。
 
 ## 規劃文件
 
