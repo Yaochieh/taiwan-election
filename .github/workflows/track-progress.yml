@@ -30,6 +30,12 @@ jobs:
       - name: 抓取進度：台中社宅
         continue-on-error: true
         run: python scripts/track_target_progress.py fetch taichung_social_housing --target-id 3297
+      - name: 抓取進度：桃園社宅完工（張善政 2026）
+        continue-on-error: true
+        run: python scripts/track_target_progress.py fetch taoyuan_social_housing --target-id 3647
+      - name: 抓取進度：新竹市社宅（高虹安 2026）
+        continue-on-error: true
+        run: python scripts/track_target_progress.py fetch hsinchu_city_social_housing --target-id 4124
 
       - name: WAL checkpoint
         run: |

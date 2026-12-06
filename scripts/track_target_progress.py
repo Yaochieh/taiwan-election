@@ -204,14 +204,32 @@ def _get_html(url: str, retries: int = 3, wait: int = 20, expect: str | None = N
 MOI_SH_URL = "https://pip.moi.gov.tw/v3/b/SCRB0501.aspx?mode=7"
 
 
-def _moi_sh_row(label_scope: str, row_label: str) -> tuple[list[int], str]:
-    """內政部社宅統計表：取某區域段(label_scope)內某列(row_label)的 6 個數字
-    [完工, 興建中, 決標待開工, 達成小計, 規劃中, 總計]，含加總驗算。"""
+def _moi_sh_row(label_scope: str, row_label: str) -> tuple[dict, str]:
+    """內政部社宅統計表：取某區域段(label_scope)內某列(row_label)的數字，含加總驗算。
+
+    回傳 dict：既有／新完工／興建中／達成／規劃中／總計（無該欄者不出現）。
+    版面兩種（依表頭判斷，2026-12-06 發現改版）：
+      新：既有｜新完工｜興建中｜小計｜規劃中｜總計
+          （既有 = 民國106年前完工；興建中 = 取得建照並完成開工申報）
+      舊：完工｜興建中｜決標待開工｜小計｜規劃中｜總計
+    改版後舊程式照舊欄名讀，會把「既有」當「完工」、「新完工」當「興建中」。
+    """
     import re
     html = _get_html(MOI_SH_URL, expect="合計")
-    m_date = re.search(r"截至\s*(\d{4})年(\d{1,2})月(\d{1,2})日", html)
-    as_of = (f"{m_date.group(1)}-{int(m_date.group(2)):02d}-{int(m_date.group(3)):02d}"
-             if m_date else "?")
+    m_date = re.search(r"截至\s*(\d{3,4})年(\d{1,2})月(\d{1,2})日", html)
+    if m_date:
+        y = int(m_date.group(1))
+        y = y + 1911 if y < 1000 else y
+        as_of = f"{y}-{int(m_date.group(2)):02d}-{int(m_date.group(3)):02d}"
+    else:
+        as_of = "?"
+    head = re.sub(r"<[^>]+>", " ", html[:html.find(label_scope) if label_scope in html else len(html)])
+    if "新完工" in head and "既有" in head:
+        cols = ["既有", "新完工", "興建中", "達成", "規劃中", "總計"]
+    elif "決標待開工" in head:
+        cols = ["完工", "興建中", "決標待開工", "達成", "規劃中", "總計"]
+    else:
+        raise RuntimeError("社宅統計表表頭無法辨識（頁面改版？）")
     i = html.find(label_scope)
     if i < 0:
         raise RuntimeError(f"找不到區域「{label_scope}」（頁面改版？）")
@@ -223,39 +241,77 @@ def _moi_sh_row(label_scope: str, row_label: str) -> tuple[list[int], str]:
     vals = [int(c.replace(",", "")) for c in cells[j + 1:j + 7]]
     if vals[0] + vals[1] + vals[2] != vals[3] or vals[3] + vals[4] != vals[5]:
         raise RuntimeError(f"社宅統計表驗算失敗（頁面改版？）: {vals}")
-    return vals, as_of
+    return dict(zip(cols, vals)), as_of
+
+
+def _sh_breakdown(v: dict, with_planned: bool) -> list[tuple[str, float, int]]:
+    """拆解：完工類 delivered=1，其餘 0；值為 0 的欄位略過。"""
+    order = [("既有", 1), ("新完工", 1), ("完工", 1), ("興建中", 0), ("決標待開工", 0)]
+    if with_planned:
+        order.append(("規劃中", 0))
+    return [(k, v[k], d) for k, d in order if k in v and v[k]]
+
+
+def _sh_done(v: dict) -> int:
+    return v.get("既有", 0) + v.get("新完工", 0) + v.get("完工", 0)
+
+
+def _sh_desc(v: dict) -> str:
+    return "+".join(f"{k}{v[k]:,}" for k in ("既有", "新完工", "完工", "興建中", "決標待開工") if k in v)
 
 
 def fetch_moi_social_housing():
-    """全國社宅：直接興建達成（完工+興建中+決標待開工，全國小計）。
+    """全國社宅：直接興建達成（全國小計的「小計」欄）。
 
     target 31 賴清德公報原文：「至2032年累計達成興辦25萬戶社會住宅、25萬戶包租代管、
     50萬戶租金補貼」—— 社宅與包租代管是兩個分開的目標，包租代管不可計入
     （2026-10-27 修正；此前誤把包租代管有效契約加進來，進度從 14% 灌成 86%）。
     """
-    vals, as_of = _moi_sh_row("合計", "小計")
-    note = (f"內政部社宅專區統計（截至{as_of}）直接興建達成{vals[3]:,}戶"
-            f"（完工{vals[0]:,}+興建中{vals[1]:,}+決標待開工{vals[2]:,}）。"
-            f"包租代管為公報另列之 25 萬戶目標，不計入。")
-    breakdown = [("完工", vals[0], 1), ("興建中", vals[1], 0), ("決標待開工", vals[2], 0)]
-    return float(vals[3]), MOI_SH_URL, note, breakdown
+    v, as_of = _moi_sh_row("合計", "小計")
+    note = (f"內政部社宅專區統計（截至{as_of}）直接興建達成{v['達成']:,}戶"
+            f"（{_sh_desc(v)}）。包租代管為公報另列之 25 萬戶目標，不計入。")
+    return float(v["達成"]), MOI_SH_URL, note, _sh_breakdown(v, False)
 
 
-def fetch_taichung_social_housing() -> tuple[float, str, str]:
+def fetch_taichung_social_housing():
     """台中市府興辦社宅（target 3297 盧秀燕 1.8 萬戶）：臺中市「地方」列總計。
 
     口徑：盧政見「持續建置達1.8萬戶」為含規劃中之累計，取總計欄；
     note 揭露分解與規劃中占比。
     """
-    vals, as_of = _moi_sh_row("臺中市", "地方")
-    note = (f"內政部社宅專區統計（截至{as_of}）臺中市地方興辦：總計{vals[5]:,}戶"
-            f"（完工{vals[0]:,}+興建中{vals[1]:,}+決標待開工{vals[2]:,}+規劃中{vals[4]:,}）。"
+    v, as_of = _moi_sh_row("臺中市", "地方")
+    note = (f"內政部社宅專區統計（截至{as_of}）臺中市地方興辦：總計{v['總計']:,}戶"
+            f"（{_sh_desc(v)}+規劃中{v['規劃中']:,}）。"
             f"口徑為其政見「建置」之累計數，含前任期興辦")
-    breakdown = [("完工", vals[0], 1), ("興建中", vals[1], 0)]
-    if vals[2]:
-        breakdown.append(("決標待開工", vals[2], 0))
-    breakdown.append(("規劃中", vals[4], 0))
-    return float(vals[5]), MOI_SH_URL, note, breakdown
+    return float(v["總計"]), MOI_SH_URL, note, _sh_breakdown(v, True)
+
+
+def fetch_taoyuan_social_housing():
+    """桃園社宅完工（target 3647 張善政「與2030年社宅完工萬戶並進」）：桃園市「小計」列。
+
+    口徑：公報原文只說「社宅完工萬戶」，未限市府興辦，取全市（中央＋地方）
+    既有＋新完工；興建中、規劃中寫在 note，不計入進度值。
+    """
+    v, as_of = _moi_sh_row("桃園市", "小計")
+    local, _ = _moi_sh_row("桃園市", "地方")
+    done = _sh_done(v)
+    note = (f"內政部社宅專區統計（截至{as_of}）桃園市社宅已完工{done:,}戶"
+            f"（中央＋地方；其中市府興辦{_sh_done(local):,}戶）。"
+            f"另興建中{v['興建中']:,}戶、規劃中{v['規劃中']:,}戶，未完工不計入")
+    bd = [(k, v[k], 1) for k in ("既有", "新完工", "完工") if v.get(k)]
+    return float(done), MOI_SH_URL, note, bd
+
+
+def fetch_hsinchu_city_social_housing():
+    """新竹市社宅（target 4124 高虹安「持續推動4,000戶社會住宅」）：新竹市「小計」列總計。
+
+    口徑：「推動」不限完工，取全市（中央＋地方）含規劃中之總計；
+    拆解揭露完工僅占少數。
+    """
+    v, as_of = _moi_sh_row("新竹市", "小計")
+    note = (f"內政部社宅專區統計（截至{as_of}）新竹市（中央＋地方）總計{v['總計']:,}戶"
+            f"（{_sh_desc(v)}+規劃中{v['規劃中']:,}）。口徑為政見「推動」之累計數，含規劃中")
+    return float(v["總計"]), MOI_SH_URL, note, _sh_breakdown(v, True)
 
 
 def fetch_moea_renewable_share() -> tuple[float, str, str]:
@@ -278,6 +334,8 @@ FETCHERS = {
     "taipei_social_housing": fetch_taipei_social_housing,
     "moi_social_housing": fetch_moi_social_housing,           # target 31 賴清德社宅
     "taichung_social_housing": fetch_taichung_social_housing, # target 3297 盧秀燕
+    "taoyuan_social_housing": fetch_taoyuan_social_housing,   # target 3647 張善政（2026 當選）
+    "hsinchu_city_social_housing": fetch_hsinchu_city_social_housing,  # target 4124 高虹安（2026 當選）
     # target 813「再生能源 60–70%」於 2026-10-27 刪除：公報全文無此承諾（腦補殘留）
     "moea_renewable_share": fetch_moea_renewable_share,
 }
