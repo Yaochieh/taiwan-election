@@ -341,6 +341,30 @@ FETCHERS = {
 }
 
 
+# 例行抓取清單（fetch-all 依序跑；本機 scripts/run_progress_local.sh 與 CI 共用）
+# 684 柯文哲已結案(failed)不再更新
+ROUTINE_FETCHES = [
+    ("moi_social_housing", 31),
+    ("taichung_social_housing", 3297),
+    ("taoyuan_social_housing", 3647),
+    ("hsinchu_city_social_housing", 4124),
+]
+
+
+def cmd_fetch_all(conn, dry: bool) -> int:
+    """逐一抓；單一來源失敗不影響其他，回傳失敗數。"""
+    failed = 0
+    for name, tid in ROUTINE_FETCHES:
+        print(f"[{name} → {tid}]")
+        try:
+            value, url, note, *rest = FETCHERS[name]()
+            record(conn, tid, value, [url], note, dry, breakdown=rest[0] if rest else None)
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            print(f"  ✗ {type(e).__name__}: {e}")
+    return failed
+
+
 def cmd_list(conn):
     rows = conn.execute("""
         SELECT t.target_id, t.person_name, t.title, t.target_value, t.metric_unit,
@@ -383,6 +407,8 @@ def main():
     p_ann.add_argument("--note")
     p_ann.add_argument("--dry-run", action="store_true")
     sub.add_parser("list", help="列出旗艦承諾與最新進度")
+    p_all = sub.add_parser("fetch-all", help="跑 ROUTINE_FETCHES 全部")
+    p_all.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
     conn = get_conn()
@@ -394,6 +420,10 @@ def main():
     elif args.cmd == "announce":
         record_announce(conn, args.target_id, args.value, args.as_of, args.source_url,
                         args.note, args.dry_run)
+    elif args.cmd == "fetch-all":
+        failed = cmd_fetch_all(conn, args.dry_run)
+        conn.close()
+        sys.exit(1 if failed == len(ROUTINE_FETCHES) else 0)
     elif args.cmd == "fetch":
         value, url, note, *rest = FETCHERS[args.fetcher]()
         record(conn, args.target_id, value, [url], note, args.dry_run,

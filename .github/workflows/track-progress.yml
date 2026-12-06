@@ -1,10 +1,8 @@
 name: 政見進度日更
 
-# 每天 10:00 (台北) 自動抓開放資料更新旗艦承諾進度，
+# 手動觸發抓開放資料更新旗艦承諾進度（例行改本機跑，見下方註解），
 # 有變化才開 PR（不直接 push main，人工看過再 merge；數值沒變就不會有 PR）
 on:
-  schedule:
-    - cron: "0 2 * * *" # UTC 02:00 = 台北 10:00，每日
   workflow_dispatch:
 
 permissions:
@@ -20,22 +18,12 @@ jobs:
         with:
           python-version: "3.11"
 
-      # fetcher 定義在 scripts/track_target_progress.py 的 FETCHERS，新增後在此追加一行
-      # 684 柯文哲已結案(failed)不再更新
-      # 各來源獨立步驟＋continue-on-error：單一政府網站擋 CI IP 時不連累其他來源
-      # （fetcher 內建 3 次重試與內容驗證，失敗不會寫入錯誤數字）
-      - name: 抓取進度：內政部社宅
+      # 抓取清單在 scripts/track_target_progress.py 的 ROUTINE_FETCHES。
+      # 注意：GitHub runner IP 被 pip.moi.gov.tw 擋（2026-11-06 起每次失敗），
+      # 例行更新改由本機 scripts/run_progress_local.sh 每週跑；此 workflow 只留手動觸發。
+      - name: 抓取進度
         continue-on-error: true
-        run: python scripts/track_target_progress.py fetch moi_social_housing --target-id 31
-      - name: 抓取進度：台中社宅
-        continue-on-error: true
-        run: python scripts/track_target_progress.py fetch taichung_social_housing --target-id 3297
-      - name: 抓取進度：桃園社宅完工（張善政 2026）
-        continue-on-error: true
-        run: python scripts/track_target_progress.py fetch taoyuan_social_housing --target-id 3647
-      - name: 抓取進度：新竹市社宅（高虹安 2026）
-        continue-on-error: true
-        run: python scripts/track_target_progress.py fetch hsinchu_city_social_housing --target-id 4124
+        run: python scripts/track_target_progress.py fetch-all
 
       - name: WAL checkpoint
         run: |
