@@ -137,6 +137,11 @@
   - 🐛 2026-12-06 內政部社宅統計表改版（既有／新完工／興建中），舊 fetcher 照舊欄名讀會把「新完工」標成「興建中」；
     已改為依表頭判斷。CI runner 自 2026-11-06 起每次被 pip.moi.gov.tw 擋（回 247 bytes），日更從沒寫入；改本機 launchd 每週跑
 
+- ✅ 2026-12-07 全國性公投 23 案（第 1–22 案＋2022 修憲複決）含縣市層級：`import_referendums.py`
+  從 db.cec.gov.tw `/static/referendums/` 靜態 JSON 抓，縣市加總＝全國逐案驗算，通過與否採中選會 vote_result；
+  API `/elections/referendums`、前端 `/referendums`。地方性公投（2021 新竹市 1 案）未收
+  - 同日查到 db.cec.gov.tw 已有 115 年區民／鄉鎮市民代表列表，審定資料可能陸續上架
+- ✅ 2026-12-07 `/about`、`/changelog` 更新到選後現況；Notion 路線圖 v7
 ### P2 · 驗證管線標準化
 
 - `verification_status` 現況：in_office 66 / not_executed 1056 / self_claim 45 / pending 247

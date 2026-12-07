@@ -286,7 +286,7 @@ git add data/db.sqlite && git commit && git push
 - `docs/roadmap_2026H2.md` — **規劃單一來源**，每輪收尾要更新（含 R1–R4 清債、
   P0–P4 功能、旗艦承諾稽核附錄、政見覆蓋缺口盤點）
 - `docs/data_model_v2.md` / `docs/sitemap.md`
-- Notion「完整路線圖 v5」https://app.notion.com/p/39149527097a814c9aa6c266584c17b1
+- Notion「完整路線圖 v7」https://app.notion.com/p/42f49527097a811dbfd6e369575751bb
 
 ## 不要做的事
 
