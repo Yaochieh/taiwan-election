@@ -133,3 +133,19 @@ def test_recall_results():
             assert x["agree_votes"] + x["disagree_votes"] == x["valid_votes"], x["target_name"]
     ko = next(x for x in rows if x["target_name"] == "高虹安")
     assert ko["agree_votes"] == 86291 and ko["disagree_votes"] == 124360
+
+
+def test_referendums():
+    """公投：23 案（第 1–22 案＋修憲複決），縣市加總＝全國，第 22 案通過數字對中選會"""
+    r = client.get("/elections/referendums")
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) == 23
+    for x in rows:
+        assert x["agree_ticket"] + x["disagree_ticket"] == x["valid_ticket"]
+        assert sum(a["agree_ticket"] for a in x["areas"]) == x["agree_ticket"]
+        assert x["source_url"].startswith("https://db.cec.gov.tw/")
+    n22 = next(x for x in rows if x["case_type"] == "N" and x["case_no"] == 22)
+    assert n22["passed"] == 1
+    assert n22["agree_ticket"] == 7434677 and n22["disagree_ticket"] == 4557768
+    assert sum(x["passed"] for x in rows) == 8

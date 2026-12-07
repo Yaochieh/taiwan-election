@@ -45,6 +45,8 @@ data/
 - `election_results` — 候選人 × 選區 × 票數，含「全國」摘要列
 - `township_results` — 總統選舉鄉鎮市區層級（18,418 列，1996–2024）
 - `recall_results` — 2025 大罷免 33 案（審定票數／同意門檻／來源）
+- `referendums` + `referendum_area_results` — 全國性公投第 1–22 案＋2022 修憲複決，縣市層級
+  （`import_referendums.py` 從 db.cec.gov.tw 靜態 JSON 抓，可重跑；通過與否採中選會 vote_result）
 - `election_milestones` — 選舉日曆（中選會法定時程）
 - `seats` / `platform_categories` — 仍被 `/parties/seats`、`import_platforms.py` 引用，**不要刪**（R4 決策）
 
@@ -229,6 +231,7 @@ fix_presidential_inflation.py    總統票數膨脹修正（冪等）
 ```
 /elections                 清單、/{id}/results、/townships、/total-votes、/milestones（選舉日曆）
 /elections/recalls         2025 大罷免 33 案
+/elections/referendums     全國性公投 23 案（含縣市結果）
 /people/{name}             個人頁（含罷免紀錄）
 /people/{name}/comparison  ★ 跨屆政見對照（同類型前後兩屆＋主題延續/新增/消失）
 /people/{name}/targets     個人量化承諾

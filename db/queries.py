@@ -131,6 +131,24 @@ def get_recall_results(election_id: int | None = None) -> pd.DataFrame:
         return pd.read_sql_query(sql + " ORDER BY e.date DESC, r.agree_votes DESC", conn)
 
 
+def get_referendums() -> list[dict]:
+    """全國性公投（新→舊），每案附縣市結果"""
+    with get_connection() as conn:
+        refs = pd.read_sql_query(
+            "SELECT * FROM referendums ORDER BY vote_date DESC, case_type, case_no DESC", conn)
+        areas = pd.read_sql_query(
+            "SELECT * FROM referendum_area_results ORDER BY ref_id, votable_population DESC", conn)
+    by_ref: dict[int, list[dict]] = {}
+    for a in areas.to_dict("records"):
+        by_ref.setdefault(a.pop("ref_id"), []).append(a)
+    out = []
+    for r in refs.to_dict("records"):
+        r.pop("theme_id", None)
+        r["areas"] = by_ref.get(r["ref_id"], [])
+        out.append(r)
+    return out
+
+
 def get_election_by_id(election_id: int) -> dict | None:
     with get_connection() as conn:
         row = conn.execute(

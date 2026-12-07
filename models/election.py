@@ -45,6 +45,43 @@ class RecallResult(BaseModel):
     source_url: str
 
 
+class ReferendumArea(BaseModel):
+    """公投縣市層級結果（中選會原始縣市名，含 2010 前舊縣市）"""
+    area_name: str
+    votable_population: int | None = None
+    vote_ticket: int | None = None
+    valid_ticket: int | None = None
+    invalid_ticket: int | None = None
+    agree_ticket: int | None = None
+    disagree_ticket: int | None = None
+    turnout_pct: float | None = None
+    agree_pct: float | None = None
+    agree_to_votable_pct: float | None = None
+    area_result: str | None = None
+
+
+class ReferendumResult(BaseModel):
+    """全國性公投結果（通過與否採中選會公告）"""
+    ref_id: int
+    case_type: str
+    case_no: int
+    topic: str
+    vote_date: str
+    passed: int
+    votable_population: int | None = None
+    vote_ticket: int | None = None
+    valid_ticket: int | None = None
+    invalid_ticket: int | None = None
+    agree_ticket: int | None = None
+    disagree_ticket: int | None = None
+    turnout_pct: float | None = None
+    agree_to_votable_pct: float | None = None
+    national_derived: int
+    source_url: str
+    fetched_at: str
+    areas: list[ReferendumArea] = []
+
+
 class ElectionMilestone(BaseModel):
     """選舉時程里程碑（中選會工作進行程序表）"""
     vote_date: str

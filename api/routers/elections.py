@@ -9,6 +9,7 @@ from models import (
     ElectionCycle,
     ElectionMilestone,
     RecallResult,
+    ReferendumResult,
     ElectionResult,
     NationalTotal,
     TotalVotes,
@@ -49,6 +50,12 @@ def list_election_milestones(vote_date: str | None = Query(None)):
     """選舉時程里程碑（中選會工作進行程序表）；預設回傳最近一個未來投票日"""
     df = queries.get_election_milestones(vote_date)
     return df_to_records(df)
+
+
+@router.get("/referendums", response_model=list[ReferendumResult])
+def list_referendums():
+    """全國性公投第 1–22 案＋2022 修憲複決（中選會選舉資料庫），附縣市結果"""
+    return queries.get_referendums()
 
 
 @router.get("/recalls", response_model=list[RecallResult])
