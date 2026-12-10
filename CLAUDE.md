@@ -227,6 +227,7 @@ extract_*_bio_safe.py            公報履歷安全抽取（80% 重疊驗證）
 track_target_progress.py         旗艦承諾進度抓取（cron 每日跑）
 fetch_ly_*.py                    立法院 API（學經歷/提案/質詢/表決）
 import_2026_candidates.py        2026 縣市長候選人匯入（登記/正式兩階段）
+import_2026_certified_results.py 2026 開票結果改用中選會審定資料（覆蓋計票網數字）
 fix_presidential_inflation.py    總統票數膨脹修正（冪等）
 ```
 
