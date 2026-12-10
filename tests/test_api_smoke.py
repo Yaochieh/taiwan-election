@@ -180,8 +180,15 @@ def test_asset_declaration_totals():
         FROM asset_declaration_totals GROUP BY decl_id""").fetchall()
     assert rows
     for did, tot, parts, n in rows:
-        assert abs(tot - parts) <= 1, did
-        assert n == 18, did
+        if tot is not None and parts is not None:
+            assert abs(tot - parts) <= 1, did
+        assert n <= 18, did
+    # 少於 18 欄的必須有說明（空白或無法辨識）
+    short = conn.execute("""
+        SELECT ad.decl_id FROM asset_declarations ad
+        JOIN asset_declaration_totals t USING (decl_id)
+        GROUP BY ad.decl_id HAVING COUNT(*) < 18 AND COALESCE(MAX(ad.totals_note), '') = ''""").fetchall()
+    assert not short, short
     r = client.get("/people/張善政")
     t = r.json()["asset_declarations"][0]["totals"]
     assert t["deposits"] == 47703944.74 and t["stocks"] == 66584012.32 and t["land_count"] == 5

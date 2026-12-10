@@ -717,7 +717,7 @@ def get_person_profile(name: str) -> dict:
                 SELECT ad.decl_id, ad.candidate_id, e.name AS election_name, e.date,
                        ad.name AS declared_name, ad.election_type, ad.district,
                        ad.correction_no, ad.name_variant, ad.pdf_url, ad.source_url,
-                       ad.announced_at
+                       ad.announced_at, ad.totals_note
                 FROM asset_declarations ad
                 JOIN candidates c ON c.candidate_id = ad.candidate_id
                 JOIN elections e ON e.election_id = c.election_id

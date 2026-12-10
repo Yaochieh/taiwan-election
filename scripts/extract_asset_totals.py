@@ -171,12 +171,41 @@ def lines_in_order(pages: list[dict]):
             yield pno, "".join(x["t"] for x in r), box
 
 
-def extract(decl_id: int) -> dict:
+KEYWORDS = ("申報", "新臺幣", "所有人", "總額", "取得", "筆數", "登記", "價額", "存款", "保險")
+
+
+def _kw(res: dict) -> int:
+    """表單固定用語出現次數：倒置的頁面 OCR 出來是亂碼，不會出現這些詞。"""
+    text = "".join(it["t"] for it in res["items"])
+    return sum(text.count(k) for k in KEYWORDS)
+
+
+def reorient(decl_id: int) -> list[int]:
+    """已渲染的頁面逐頁比較 0°／180° 的表單用語命中數，180° 明顯較多就轉正（覆寫 PNG）。
+    render_and_ocr 的頁尾判斷在同一份 PDF 內方向混雜時會漏（陳亭妃、許淑華 p5）。"""
+    flipped = []
+    tmp = ROOT / "_flip.png"
+    for p in sorted((ROOT / "pages" / str(decl_id)).glob("p*.png")):
+        im = Image.open(p)
+        im.rotate(180).save(tmp)
+        a, b = ocr([p, tmp])
+        if _kw(b) > 2 * _kw(a) + 2:
+            im.rotate(180).save(p)
+            flipped.append(int(p.stem[1:]))
+    tmp.unlink(missing_ok=True)
+    return flipped
+
+
+def extract(decl_id: int, reuse_pages: bool = False) -> dict:
     conn = sqlite3.connect(DB)
     row = conn.execute("SELECT name, pdf_url FROM asset_declarations WHERE decl_id=?", (decl_id,)).fetchone()
     name, url = row
-    pdf = download(decl_id, url)
-    paths, pages = render_and_ocr(decl_id, pdf)
+    if reuse_pages:
+        paths = sorted((ROOT / "pages" / str(decl_id)).glob("p*.png"))
+        pages = ocr(paths)
+    else:
+        pdf = download(decl_id, url)
+        paths, pages = render_and_ocr(decl_id, pdf)
 
     found: dict[str, dict] = {}
     problems: list[str] = []
@@ -238,7 +267,9 @@ def contact_sheet(decl_id: int, paths: list[Path], found: dict):
     font = ImageFont.load_default(size=22)
     LABEL_W = 420
     crops = []
-    for field, d in sorted(found.items(), key=lambda kv: (kv[1]["page"], kv[1]["box"][1])):
+    for field, d in sorted(found.items(), key=lambda kv: (kv[1]["page"], (kv[1]["box"] or [0, 0])[1])):
+        if not d.get("box"):
+            continue  # 目視讀值的欄位沒有 OCR 框，已在讀值時看過原圖
         img = Image.open(paths[d["page"] - 1])
         x0, y0, x1, y1 = d["box"]
         crop = img.crop((max(0, x0 - 10), max(0, y0 - 6), min(img.width, x1 + 10), min(img.height, y1 + 6)))
@@ -274,6 +305,10 @@ def ensure_schema(conn):
         PRIMARY KEY (decl_id, field)
     );
     """)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(asset_declarations)")}
+    if "totals_note" not in cols:
+        # 申報表空白或無法辨識而不轉錄的欄位說明（前端照登）
+        conn.execute("ALTER TABLE asset_declarations ADD COLUMN totals_note TEXT")
 
 
 def commit(decl_ids: list[int]):
@@ -289,11 +324,20 @@ def commit(decl_ids: list[int]):
         if any("≠" in p for p in d["problems"]):
             print(f"{did} {d['name']}：內部驗算不過，跳過")
             continue
+        if d["missing"]:
+            print(f"{did} {d['name']}：仍有未讀欄位 {d['missing']}（空白欄要列在 blank），跳過")
+            continue
+        v = {k: f["value"] for k, f in d["fields"].items()}
+        parts = ("stocks", "bonds", "funds", "other_securities")
+        if "securities_total" in v and all(k in v for k in parts) and abs(sum(v[k] for k in parts) - v["securities_total"]) > 1:
+            print(f"{did} {d['name']}：有價證券總額≠四項合計，跳過")
+            continue
         conn.execute("DELETE FROM asset_declaration_totals WHERE decl_id=?", (did,))
         for field, f in d["fields"].items():
             conn.execute("INSERT INTO asset_declaration_totals VALUES (?,?,?,?,?,?)",
                          (did, field, f["value"], f["page"], f.get("method", "vision_ocr+visual_check"),
                           dt.date.today().isoformat()))
+        conn.execute("UPDATE asset_declarations SET totals_note=? WHERE decl_id=?", (d.get("blank_note") or None, did))
         n += 1
     conn.commit()
     print(f"寫入 {n} 份")
@@ -304,6 +348,11 @@ if __name__ == "__main__":
     if cmd == "extract":
         for i in ids:
             r = extract(i)
+            print(f"{i} {r['name']}：{len(r['fields'])} 欄，缺 {r['missing']}，問題 {r['problems']}")
+    elif cmd == "reorient":   # 方向混雜的頁面轉正後，用現有頁面重抽
+        for i in ids:
+            print(i, "轉正頁：", reorient(i))
+            r = extract(i, reuse_pages=True)
             print(f"{i} {r['name']}：{len(r['fields'])} 欄，缺 {r['missing']}，問題 {r['problems']}")
     elif cmd == "sheet":
         for i in ids:

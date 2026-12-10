@@ -105,6 +105,45 @@ def fill(decl_id: int, visual: dict):
     print(decl_id, "缺", d["missing"])
 
 
+def fill_visual(decl_id: int, field: str, value: float, page: int, rotate: int = 0):
+    """人眼從原圖讀值（單行 OCR 讀不到時用）。雙通道：該頁整頁 OCR 文字（必要時轉向重跑）
+    必須含有同一串數字，才寫回，method 記 visual+page_ocr。"""
+    d = json.loads((ROOT / f"{decl_id}.json").read_text())
+    path = ROOT / "pages" / str(decl_id) / f"p{page:02d}.png"
+    src = path
+    if rotate:
+        src = ROOT / "_rot.png"
+        Image.open(path).rotate(rotate, expand=True).save(src)
+    text = "".join(it["t"] for it in ext.ocr([src])[0]["items"])
+    src.unlink() if rotate else None
+    if field.endswith("_count"):
+        want = f"筆數：{int(value)}筆"
+        ok = re.search(rf"數\s*[:：]?\s*{int(value)}\s*[筆肇]", text) is not None
+    else:
+        want = re.sub(r"[^0-9]", "", f"{value:.2f}".rstrip("0").rstrip("."))
+        ok = want in re.sub(r"[^0-9]", "", text)
+    if not ok:
+        print(f"{decl_id} {field}={value}：p{page} OCR 找不到 {want}，不寫")
+        return
+    d["fields"][field] = {"value": value, "page": page, "box": None, "text": "人眼讀值，整頁 OCR 有同一串數字",
+                          "method": "visual+page_ocr"}
+    if field in d["missing"]:
+        d["missing"].remove(field)
+    (ROOT / f"{decl_id}.json").write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    print(decl_id, field, value, "寫回；缺", d["missing"])
+
+
+def set_checked(decl_id: int, field: str, value: float, page: int, how: str):
+    """人眼讀值＋另一條獨立驗證（例：明細逐筆加總＝總額）。how 記驗證方式，寫進 text。"""
+    d = json.loads((ROOT / f"{decl_id}.json").read_text())
+    old = d["fields"].get(field, {}).get("value")
+    d["fields"][field] = {"value": value, "page": page, "box": None, "text": how, "method": "visual+cross_check"}
+    if field in d["missing"]:
+        d["missing"].remove(field)
+    (ROOT / f"{decl_id}.json").write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    print(decl_id, field, old, "→", value, "；缺", d["missing"])
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "gaps":
         for i in map(int, sys.argv[2:]):
@@ -112,3 +151,8 @@ if __name__ == "__main__":
             print(i, {k: v["ocr"] for k, v in r.items()})
     elif sys.argv[1] == "fill":
         fill(int(sys.argv[2]), json.loads(sys.argv[3]))
+    elif sys.argv[1] == "checked":  # checked <id> <field> <value> <page> <驗證說明>
+        set_checked(int(sys.argv[2]), sys.argv[3], float(sys.argv[4]), int(sys.argv[5]), sys.argv[6])
+    elif sys.argv[1] == "visual":   # visual <id> <field> <value> <page> [rotate]
+        fill_visual(int(sys.argv[2]), sys.argv[3], float(sys.argv[4]), int(sys.argv[5]),
+                    int(sys.argv[6]) if len(sys.argv) > 6 else 0)
