@@ -142,6 +142,11 @@
   API `/elections/referendums`、前端 `/referendums`。地方性公投（2021 新竹市 1 案）未收
   - 同日查到 db.cec.gov.tw 已有 115 年區民／鄉鎮市民代表列表，審定資料可能陸續上架
 - ✅ 2026-12-07 `/about`、`/changelog` 更新到選後現況；Notion 路線圖 v7
+- ✅ 2026-12-10 候選人財產申報 PDF 索引 1,596 份（`import_asset_declarations.py`），對應 2026 縣市長／議員 1,574 人（100%；
+  15 人申報姓名與名冊差一字，標 name_variant）。來源 pdps-dec.cec.gov.tw（info.cec.gov.tw 財產申報專區「公告」連結）。
+  PDF 為掃描影像、整頁旋轉 90°、無文字層；個人頁只給連結
+  - ⏳ 第二階段（未做，待決定）：OCR 各類別筆數與總額（土地／建物／存款／有價證券面額／債務），只收申報人本人＋總計，
+    不轉錄配偶子女姓名；雙通道 OCR 對得上才收；約 1,596 份 × 10–20 頁
 ### P2 · 驗證管線標準化
 
 - `verification_status` 現況：in_office 66 / not_executed 1056 / self_claim 45 / pending 247
