@@ -166,3 +166,22 @@ def test_asset_declarations():
     r = client.get("/people/張善政")
     decl = r.json()["asset_declarations"]
     assert len(decl) == 1 and decl[0]["pdf_url"].endswith("/2412.pdf")
+
+
+def test_asset_declaration_totals():
+    """財產申報總額：有價證券＝四項合計；張善政數字對申報表原件"""
+    import sqlite3
+    conn = sqlite3.connect("data/db.sqlite")
+    rows = conn.execute("""
+        SELECT decl_id,
+          MAX(CASE WHEN field='securities_total' THEN value END),
+          SUM(CASE WHEN field IN ('stocks','bonds','funds','other_securities') THEN value END),
+          COUNT(*)
+        FROM asset_declaration_totals GROUP BY decl_id""").fetchall()
+    assert rows
+    for did, tot, parts, n in rows:
+        assert abs(tot - parts) <= 1, did
+        assert n == 18, did
+    r = client.get("/people/張善政")
+    t = r.json()["asset_declarations"][0]["totals"]
+    assert t["deposits"] == 47703944.74 and t["stocks"] == 66584012.32 and t["land_count"] == 5

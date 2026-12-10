@@ -49,6 +49,8 @@ data/
   （`import_referendums.py` 從 db.cec.gov.tw 靜態 JSON 抓，可重跑；通過與否採中選會 vote_result）
 - `asset_declarations` — 2026 縣市長／議員候選人財產申報官方 PDF 索引 1,596 份（`import_asset_declarations.py`；
   只存連結不讀內容，PDF 是掃描影像；不收收件編號與 PDF 內家屬資料）
+- `asset_declaration_totals` — 申報表各節印好的合計（存款／股票面額／債務…18 欄），試點 22 位當選縣市長中 12 份
+  （`extract_asset_totals.py` OCR → 每欄裁切人眼核對 → commit；缺欄用 `asset_gap_crops.py` 單行重 OCR＋目視補）
 - `election_milestones` — 選舉日曆（中選會法定時程）
 - `seats` / `platform_categories` — 仍被 `/parties/seats`、`import_platforms.py` 引用，**不要刪**（R4 決策）
 

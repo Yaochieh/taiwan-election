@@ -688,7 +688,7 @@ def get_person_profile(name: str) -> dict:
         decided = [r for r in races if (r["election_date"] or "") < today]
         upcoming_races = total_races - len(decided)
 
-        return {
+        profile = {
             "name": name,
             "photo_path": photo,
             "background": background,
@@ -724,6 +724,13 @@ def get_person_profile(name: str) -> dict:
                 WHERE c.name = ? AND ad.is_latest = 1
                 ORDER BY e.date DESC""", (name,)).fetchall()],
         }
+        for ad in profile["asset_declarations"]:
+            rows = conn.execute(
+                "SELECT field, value, page FROM asset_declaration_totals WHERE decl_id = ?",
+                (ad["decl_id"],)).fetchall()
+            ad["totals"] = {r["field"]: r["value"] for r in rows} or None
+            ad["totals_pages"] = {r["field"]: r["page"] for r in rows} or None
+        return profile
 
 
 def get_person_platform_comparison(name: str) -> dict | None:
