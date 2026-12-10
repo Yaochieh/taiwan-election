@@ -5,26 +5,29 @@
 # （回 247 bytes 擋頁，2026-11-06 起每次都失敗），CI 日更實際上從沒寫入。
 # 內政部社宅統計是月資料，每週跑一次就夠。
 #
-# 在獨立 worktree 跑，不動你正在用的工作目錄：
-#   ~/.cache/taiwan-election-progress（origin/main 的乾淨副本）
+# 在獨立 clone 跑，不動你正在用的工作目錄：
+#   ~/.cache/taiwan-election-progress（origin/main 的乾淨副本，獨立 clone 而非 worktree）
+#
+# ★ macOS 不讓 launchd 讀 ~/Desktop（2026-12-07 排程失敗：can't open input file），
+#   所以排程執行的是安裝在 ~/.local/bin 的副本，且整支腳本不碰 Desktop 底下的 repo。
+#   改了這支腳本要重新安裝：  cp scripts/run_progress_local.sh ~/.local/bin/
 #
 # 手動：  scripts/run_progress_local.sh
 # 排程：  ~/Library/LaunchAgents/tw.zhengzhi.track-progress.plist（每週一 10:00）
 set -euo pipefail
 
-REPO="${0:A:h:h}"
 WT="$HOME/.cache/taiwan-election-progress"
+REMOTE="git@github.com:Yaochieh/taiwan-election.git"
 BRANCH="auto/track-progress-local"
 PY="${PYTHON:-$HOME/.pyenv/versions/3.11.9/bin/python}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 echo "== $(date '+%F %T') 旗艦承諾進度本機抓取"
-cd "$REPO"
-git fetch -q origin main
-if [[ ! -d "$WT" ]]; then
-  git worktree add -q --detach "$WT" origin/main
+if [[ ! -d "$WT/.git" ]]; then
+  git clone -q "$REMOTE" "$WT"
 fi
 cd "$WT"
+git fetch -q origin main
 git checkout -q --detach origin/main
 git reset -q --hard origin/main
 
