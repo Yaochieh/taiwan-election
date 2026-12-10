@@ -713,6 +713,16 @@ def get_person_profile(name: str) -> dict:
                        rr.threshold_votes, rr.threshold_met, rr.passed, rr.note, rr.source_url
                 FROM recall_results rr JOIN elections e ON e.election_id = rr.election_id
                 WHERE rr.target_name = ? ORDER BY e.date""", (name,)).fetchall()],
+            "asset_declarations": [dict(r) for r in conn.execute("""
+                SELECT ad.decl_id, ad.candidate_id, e.name AS election_name, e.date,
+                       ad.name AS declared_name, ad.election_type, ad.district,
+                       ad.correction_no, ad.name_variant, ad.pdf_url, ad.source_url,
+                       ad.announced_at
+                FROM asset_declarations ad
+                JOIN candidates c ON c.candidate_id = ad.candidate_id
+                JOIN elections e ON e.election_id = c.election_id
+                WHERE c.name = ? AND ad.is_latest = 1
+                ORDER BY e.date DESC""", (name,)).fetchall()],
         }
 
 

@@ -149,3 +149,20 @@ def test_referendums():
     assert n22["passed"] == 1
     assert n22["agree_ticket"] == 7434677 and n22["disagree_ticket"] == 4557768
     assert sum(x["passed"] for x in rows) == 8
+
+
+def test_asset_declarations():
+    """財產申報索引：每份都連到中選會 PDF；同人多份只有一份 is_latest；個人頁帶出連結"""
+    import sqlite3
+    conn = sqlite3.connect("data/db.sqlite")
+    n, bad_url = conn.execute(
+        "SELECT COUNT(*), SUM(pdf_url NOT LIKE 'https://pdps-dec.cec.gov.tw/release/formal/files/%.pdf') "
+        "FROM asset_declarations").fetchone()
+    assert n >= 1500 and bad_url == 0
+    dup = conn.execute(
+        "SELECT COUNT(*) FROM (SELECT name, district FROM asset_declarations WHERE is_latest=1 "
+        "GROUP BY name, district HAVING COUNT(*) > 1)").fetchone()[0]
+    assert dup == 0
+    r = client.get("/people/張善政")
+    decl = r.json()["asset_declarations"]
+    assert len(decl) == 1 and decl[0]["pdf_url"].endswith("/2412.pdf")

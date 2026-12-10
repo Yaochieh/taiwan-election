@@ -47,6 +47,8 @@ data/
 - `recall_results` — 2025 大罷免 33 案（審定票數／同意門檻／來源）
 - `referendums` + `referendum_area_results` — 全國性公投第 1–22 案＋2022 修憲複決，縣市層級
   （`import_referendums.py` 從 db.cec.gov.tw 靜態 JSON 抓，可重跑；通過與否採中選會 vote_result）
+- `asset_declarations` — 2026 縣市長／議員候選人財產申報官方 PDF 索引 1,596 份（`import_asset_declarations.py`；
+  只存連結不讀內容，PDF 是掃描影像；不收收件編號與 PDF 內家屬資料）
 - `election_milestones` — 選舉日曆（中選會法定時程）
 - `seats` / `platform_categories` — 仍被 `/parties/seats`、`import_platforms.py` 引用，**不要刪**（R4 決策）
 
