@@ -1173,7 +1173,8 @@ def get_mayoral_county_winners(merge_old_counties: bool = True) -> list[dict]:
                 WHERE e.type='mayoral'
                   AND er.district != '全國'
                   AND er.district NOT LIKE '地區%'
-                  AND (e.description IS NULL OR e.description = '')
+                  -- 2026 起直轄市長／縣市長分兩場，description 標場別；補選等仍排除
+                  AND (e.description IS NULL OR e.description IN ('', '直轄市長', '縣市長'))
             ),
             -- 同一年同一縣市合併縣市票（高雄縣+高雄市等）
             agg AS (
@@ -1276,6 +1277,7 @@ def get_mayoral_history() -> pd.DataFrame:
             WHERE e.type = 'mayoral' AND er.elected = 1
               AND (
                 e.description IS NULL
+                OR e.description IN ('直轄市長', '縣市長')
                 OR e.description LIKE '%補選%'
                 OR e.description LIKE '%重新%'
                 OR e.description LIKE '%重行%'

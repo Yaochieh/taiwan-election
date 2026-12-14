@@ -192,3 +192,9 @@ def test_asset_declaration_totals():
     r = client.get("/people/張善政")
     t = r.json()["asset_declarations"][0]["totals"]
     assert t["deposits"] == 47703944.74 and t["stocks"] == 66584012.32 and t["land_count"] == 5
+
+
+def test_mayoral_2026_in_history():
+    """2026 縣市長分直轄市長／縣市長兩場（description 標場別），歷屆查詢不能漏掉"""
+    winners = client.get("/trends/mayoral/county-winners").json()
+    assert sum(1 for w in winners if w["year"] == "2026") == 22
