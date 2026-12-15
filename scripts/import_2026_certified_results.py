@@ -11,6 +11,8 @@
   地名  /static/elections/data/areas/ELC/V0/00/{theme}/{C|D}/....json
   當選  is_victor：「*」當選、「!」婦女優先當選、「?」同票待抽籤（不算當選）
         ——圖例取自 db.cec.gov.tw 前端「＊：當選／！：婦女優先當選／？：同票待抽籤」
+  抽籤  審定 JSON 對同票者只標「?」，抽籤後不一定改。LOTTERY 記各縣市選委會「當選人名單公告」
+        （115-12-04）裡的抽籤當選人，比對時把該選區的「?」改成當選；JSON 已改標「*」就以 JSON 為準。
   造字  村里名用私用區碼（U+E000 起）、姓名用「@95A2@」這種佔位碼 → 比對時當萬用字元，
         不拿來改 DB 姓名；村里名萬用比對有多個候選時，選候選人姓名全對得上的那個
 
@@ -52,6 +54,38 @@ EIDS = {("C1", "00"): 77, ("C2", "00"): 78,
         ("T1", "T1"): 79, ("T1", "T2"): 81, ("T1", "T3"): 80,
         ("T2", "T1"): 82, ("T2", "T2"): 82, ("T2", "T3"): 82,
         ("V0", "00"): 92}
+
+
+# 同票抽籤當選人：選區 → (當選人, 官方當選人名單公告)。審定 JSON 標「?」時採用。
+# 每筆都對過公告 PDF（文字層＋影像 OCR 或目視），只收官方公告，不收新聞。
+_ANN = "https://web.cec.gov.tw/{}/article/{}"
+LOTTERY = {
+    "桃園市中壢區三民里": ("葉瀚婷", _ANN.format("tyec", 66487)),   # 另見抽籤新聞稿 tyec/article/66448
+    "桃園市大園區和平里": ("劉鈺貞", _ANN.format("tyec", 66487)),
+    "新北市雙溪區外柑里": ("江阿城", _ANN.format("tpcec", 66562)),
+    "新竹縣竹東鎮上坪里": ("羅紹華", _ANN.format("hccec", 66506)),
+    "宜蘭縣員山鄉湖西村": ("李啓明", _ANN.format("ilec", 66503)),
+    "彰化縣永靖鄉福興村": ("江坤沛", _ANN.format("chec", 66557)),
+    "南投縣鹿谷鄉竹豐村": ("陳達學", _ANN.format("ntec", 66533)),
+    "屏東縣萬丹鄉興全村": ("陳文聰", _ANN.format("ptec", 66566)),
+    "澎湖縣湖西鄉太武村": ("鄭秀娟", _ANN.format("phec", 66536)),
+}
+
+
+def apply_lottery(rows: list[dict]) -> None:
+    """同票「?」依 LOTTERY 改當選；LOTTERY 的選區或姓名對不上同票者就中止。"""
+    for dist, (winner, _url) in LOTTERY.items():
+        rs = [r for r in rows if r["eid"] == 92 and r["district"] == dist]
+        tied = [r for r in rs if r["tie"]]
+        if not tied:
+            if not any(r["name"] == winner and r["elected"] for r in rs):
+                sys.exit(f"抽籤表 {dist} {winner}：審定資料既無同票、當選人也不是他")
+            continue
+        if winner not in [r["name"] for r in tied]:
+            sys.exit(f"抽籤表 {dist} {winner} 不在同票者 {[r['name'] for r in tied]}")
+        for r in tied:
+            r["tie"] = False
+            r["elected"] = int(r["name"] == winner)
 
 
 def get(path: str):
@@ -160,6 +194,7 @@ def main() -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
 
     cert = certified_rows()
+    apply_lottery(cert)
     conn = sqlite3.connect(DB)
     report = {}
     for eid in sorted({r["eid"] for r in cert}):
@@ -258,7 +293,9 @@ def main() -> None:
             results)
         conn.execute("INSERT OR REPLACE INTO result_sources VALUES (?,?,?,?,?)",
                      (eid, SITE, now,
-                      "審定", "中選會選舉資料庫審定資料（db.cec.gov.tw 靜態 JSON）"))
+                      "審定", "中選會選舉資料庫審定資料（db.cec.gov.tw 靜態 JSON）"
+                      + ("；同票抽籤當選人依各縣市選委會 115-12-04 當選人名單公告（見腳本 LOTTERY）"
+                         if eid == 92 else "")))
         print(f"選舉 {eid} 寫入 {len(results)} 筆")
     conn.commit()
 

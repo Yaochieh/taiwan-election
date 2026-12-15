@@ -321,12 +321,13 @@ def test_2026_local_results(conn):
 
 def test_2026_village_results(conn):
     """2026 村里長（import_2026_village_results.py，中選會計票資訊）：
-    7,781 村里中 7,767 里有當選人（另 9 里同票待抽籤、5 里計票網仍是測試資料或未完成）；
+    7,781 村里中 7,776 里有當選人（含 9 里同票抽籤，依縣市選委會當選人公告；
+    另 5 里計票網仍是測試資料或未完成）；
     每村里最多 1 人當選、每人最多一筆得票、得票列都對得到候選人；有來源紀錄。"""
     n, c, w = conn.execute(
         "SELECT COUNT(*), COUNT(DISTINCT candidate_id), SUM(elected) FROM election_results WHERE election_id=92"
     ).fetchone()
-    assert n == c and w == 7767, (n, c, w)
+    assert n == c and w == 7776, (n, c, w)
     multi = conn.execute(
         """SELECT district FROM election_results WHERE election_id=92
            GROUP BY district HAVING SUM(elected) > 1""").fetchall()
