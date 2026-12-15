@@ -321,7 +321,9 @@ def commit(decl_ids: list[int]):
         if not d.get("verified"):
             print(f"{did} {d['name']}：未標 verified，跳過")
             continue
-        if any("≠" in p for p in d["problems"]):
+        # 申報表本身印的總額與細項對不上（非 OCR 錯）：人工逐欄核對後設 printed_mismatch，照印收錄並註記
+        ack = d.get("printed_mismatch")
+        if any("≠" in p and not (ack and p.startswith("有價證券總額")) for p in d["problems"]):
             print(f"{did} {d['name']}：內部驗算不過，跳過")
             continue
         if d["missing"]:
@@ -329,7 +331,7 @@ def commit(decl_ids: list[int]):
             continue
         v = {k: f["value"] for k, f in d["fields"].items()}
         parts = ("stocks", "bonds", "funds", "other_securities")
-        if "securities_total" in v and all(k in v for k in parts) and abs(sum(v[k] for k in parts) - v["securities_total"]) > 1:
+        if "securities_total" in v and all(k in v for k in parts) and abs(sum(v[k] for k in parts) - v["securities_total"]) > 1 and not ack:
             print(f"{did} {d['name']}：有價證券總額≠四項合計，跳過")
             continue
         conn.execute("DELETE FROM asset_declaration_totals WHERE decl_id=?", (did,))
@@ -337,7 +339,7 @@ def commit(decl_ids: list[int]):
             conn.execute("INSERT INTO asset_declaration_totals VALUES (?,?,?,?,?,?)",
                          (did, field, f["value"], f["page"], f.get("method", "vision_ocr+visual_check"),
                           dt.date.today().isoformat()))
-        conn.execute("UPDATE asset_declarations SET totals_note=? WHERE decl_id=?", (d.get("blank_note") or None, did))
+        conn.execute("UPDATE asset_declarations SET totals_note=? WHERE decl_id=?", ("；".join(x for x in (d.get("blank_note"), ack) if x) or None, did))
         n += 1
     conn.commit()
     print(f"寫入 {n} 份")

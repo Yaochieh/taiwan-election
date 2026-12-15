@@ -169,18 +169,19 @@ def test_asset_declarations():
 
 
 def test_asset_declaration_totals():
-    """財產申報總額：有價證券＝四項合計；張善政數字對申報表原件"""
+    """財產申報總額：有價證券＝四項合計（申報表本身不符、註記「照申報表所印」者除外）；張善政數字對申報表原件"""
     import sqlite3
     conn = sqlite3.connect("data/db.sqlite")
     rows = conn.execute("""
-        SELECT decl_id,
+        SELECT t.decl_id,
           MAX(CASE WHEN field='securities_total' THEN value END),
           SUM(CASE WHEN field IN ('stocks','bonds','funds','other_securities') THEN value END),
-          COUNT(*)
-        FROM asset_declaration_totals GROUP BY decl_id""").fetchall()
+          COUNT(*), COALESCE(MAX(ad.totals_note), '')
+        FROM asset_declaration_totals t JOIN asset_declarations ad USING (decl_id)
+        GROUP BY t.decl_id""").fetchall()
     assert rows
-    for did, tot, parts, n in rows:
-        if tot is not None and parts is not None:
+    for did, tot, parts, n, note in rows:
+        if tot is not None and parts is not None and "照申報表所印" not in note:
             assert abs(tot - parts) <= 1, did
         assert n <= 18, did
     # 少於 18 欄的必須有說明（空白或無法辨識）
