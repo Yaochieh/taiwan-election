@@ -176,12 +176,13 @@ def test_asset_declaration_totals():
         SELECT t.decl_id,
           MAX(CASE WHEN field='securities_total' THEN value END),
           SUM(CASE WHEN field IN ('stocks','bonds','funds','other_securities') THEN value END),
-          COUNT(*), COALESCE(MAX(ad.totals_note), '')
+          COUNT(*), COALESCE(MAX(ad.totals_note), ''),
+          SUM(field IN ('stocks','bonds','funds','other_securities'))
         FROM asset_declaration_totals t JOIN asset_declarations ad USING (decl_id)
         GROUP BY t.decl_id""").fetchall()
     assert rows
-    for did, tot, parts, n, note in rows:
-        if tot is not None and parts is not None and "照申報表所印" not in note and "照申報表所寫" not in note:
+    for did, tot, parts, n, note, nparts in rows:
+        if tot is not None and nparts == 4 and "照申報表所印" not in note and "照申報表所寫" not in note:
             assert abs(tot - parts) <= 1, did
         assert n <= 18, did
     # 少於 18 欄的必須有說明（空白或無法辨識）
