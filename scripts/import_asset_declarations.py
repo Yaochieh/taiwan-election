@@ -29,6 +29,10 @@ DB = "data/db.sqlite"
 BASE = "https://pdps-dec.cec.gov.tw/release/formal"
 GRID_URL = f"{BASE}/gridData.js"
 QUERY_PAGE = f"{BASE}/QueryPage.html"
+# 同一人多份申報時，人工核定的完整版 decl_id（另一份只是部分更正頁）
+LATEST_OVERRIDE = {
+    2561,  # 洪麗華（臺中市長）：3346 是本份第 3、5、6、7、16 頁的更正頁
+}
 
 ELECT_TYPE_TO_EIDS = {"5": (77,), "6": (78,), "7": (79, 80, 81), "8": (82,)}
 
@@ -111,6 +115,10 @@ def main():
         if k not in best or x["correction_no"] > rows[best[k]]["correction_no"] or (
                 x["correction_no"] == rows[best[k]]["correction_no"] and x["decl_id"] > rows[best[k]]["decl_id"]):
             best[k] = rows.index(x)
+    # 人工核定：同更正次數時「編號較大」不一定是完整版（例：3346 只是 2561 的 5 張更正頁）
+    for i, x in enumerate(rows):
+        if x["decl_id"] in LATEST_OVERRIDE:
+            best[(x["name"], x["district"])] = i
     for i, x in enumerate(rows):
         x["is_latest"] = 1 if best[(x["name"], x["district"])] == i else 0
 
