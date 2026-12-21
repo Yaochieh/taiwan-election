@@ -51,6 +51,7 @@ data/
   只存連結不讀內容，PDF 是掃描影像；不收收件編號與 PDF 內家屬資料）
 - `asset_declaration_totals` — 申報表各節印好的合計（存款／股票面額／債務…18 欄），22 位當選縣市長全數＋落選 59 位（全數）（手寫／空白欄不填，原因記 `asset_declarations.totals_note`）
   （`extract_asset_totals.py` OCR → 每欄裁切人眼核對 → commit；缺欄用 `asset_gap_crops.py` 單行重 OCR＋目視補）
+  議員（2026-12-21 起）：`asset_dual_ocr.py` 用 PaddleOCR 逐行複核 Vision 值，兩套一致才收，不一致／節次順序異常才目視；同一人兩份申報的先人工判斷
 - `election_milestones` — 選舉日曆（中選會法定時程）
 - `seats` / `platform_categories` — 仍被 `/parties/seats`、`import_platforms.py` 引用，**不要刪**（R4 決策）
 
