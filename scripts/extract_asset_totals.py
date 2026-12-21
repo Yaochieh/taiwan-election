@@ -70,6 +70,12 @@ COUNT_BY_SECTION = {
     ("二", 1): "land_count", ("二", 2): "building_count", ("三", None): "ship_count",
     ("四", None): "car_count", ("五", None): "aircraft_count", ("九", 2): "insurance_count",
 }
+# 子項名稱 → (大節, 子項號)；子項號也要對得上才採用
+MINOR_KEYWORDS = (
+    ("土地", ("二", 1)), ("建物", ("二", 2)),
+    ("股票", ("八", 1)), ("債券", ("八", 2)), ("基金", ("八", 3)), ("其他有價", ("八", 4)),
+    ("珠寶", ("九", 1)), ("保險", ("九", 2)), ("虛擬", ("九", 3)),
+)
 AMT_RE = re.compile(r"總.{1,2}[：:]\s*新.?幣\s*([\d,，.．:\s]+?)\s*[.．]?\s*元")
 COUNT_RE = re.compile(r"總.報筆數\s*[：:]\s*(\d+)\s*筆")
 HEADER_RE = re.compile(r"^\s*(?:[（(][一二三四五六七八九十]+[）)]|\d\s*[.．、])")
@@ -218,7 +224,11 @@ def extract(decl_id: int, reuse_pages: bool = False) -> dict:
             major, minor = hm.group(1), None
         else:
             sm = MINOR_RE.match(text)
-            if sm and major in ("二", "八", "九"):
+            inferred = sm and next((s for kw, s in MINOR_KEYWORDS if kw in text[:12]), None)
+            if inferred and inferred[1] == int(sm.group(1)):
+                # 大節標題常漏 OCR（頁首被切），由子項名稱反推大節，不然股票會被記成存款
+                major, minor = inferred
+            elif sm and major in ("二", "八", "九"):
                 minor = int(sm.group(1))
         is_header = bool(hm or MINOR_RE.match(text))
         m = AMT_RE.search(text)
