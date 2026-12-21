@@ -8,6 +8,8 @@
   - Paddle 讀到的數字與 Vision 不同
   - extract 已標「≠」問題（同欄兩值、節次順序不對、有價證券總額≠四項合計）
   - 欄位出現順序與申報表節次順序不符（頁面方向混雜時節次會配錯，例：吳淑瑾）
+  - 節次佐證不足：筆數行往上到前一個合計行之間找不到該節表頭用語，或金額行寫的是別節名稱
+    （大節標題漏讀時，存款筆數曾被記成航空器筆數，兩套 OCR 讀同一行都一致，比對抓不到）
 兩套都讀不到的欄位不填（手寫、空白都可能），欄名記進 blank_note。
 使用者 2026-12-21 同意：議員改「兩套 OCR 一致即收、有疑義才目視」，縣市長仍是逐欄目視。
 """
@@ -19,7 +21,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
-from extract_asset_totals import parse_amount  # noqa: E402
+from extract_asset_totals import ROOT as _R, lines_in_order, ocr, parse_amount  # noqa: E402,F401
 
 ROOT = Path("data/downloads/asset_totals")
 TMP = ROOT / "_dual.png"
@@ -64,6 +66,45 @@ def match(k: str, t: str, value: float):
     return got is not None and abs(got - value) < 0.005, got
 
 
+# 筆數欄：該節表格表頭／明細常見用語；金額欄：本行應含的節名
+COUNT_CTX = {"land_count": "土地|地號", "building_count": "建物|房屋|建號", "ship_count": "船",
+             "car_count": "汽車|廠牌|汽缸|機車", "aircraft_count": "航空|製造廠|國籍",
+             "insurance_count": "保險|要保|保單"}
+AMT_NAME = {"cash": "現金", "deposits": "存款", "securities_total": "有價", "stocks": "股票",
+            "bonds": "債券", "funds": "基金", "other_securities": "其他有價", "valuables": "珠寶|古董|字畫",
+            "virtual_assets": "擬", "claims": "債權", "debts": "債務", "business_investment": "事業"}
+
+
+def section_context(decl_id: int, fields: dict) -> list[str]:
+    out = []
+    for k, f in fields.items():
+        t = f.get("text") or ""
+        # OCR 錯字（價權、竹務）常見，只在本行明確寫著別節名稱時才擋
+        if k in AMT_NAME and t and not re.search(AMT_NAME[k], t) and any(
+                re.search(v, t) for o, v in AMT_NAME.items() if o != k and o != "securities_total"):
+            out.append(f"{k} 金額行是別節：{t[:30]}")
+    cf = {k: f for k, f in fields.items() if k in COUNT_CTX and f.get("page") and f.get("box")}
+    if not cf:
+        return out
+    pages = sorted({f["page"] for f in cf.values()} | {f["page"] - 1 for f in cf.values() if f["page"] > 1})
+    res = dict(zip(pages, ocr([_R / "pages" / str(decl_id) / f"p{p:02d}.png" for p in pages])))
+    lines = [(p, t, b) for p in pages for _, t, b in lines_in_order([res[p]])]
+    for k, f in cf.items():
+        cand = [j for j, (p, t, b) in enumerate(lines) if p == f["page"] and "筆" in t]
+        if not cand:
+            out.append(f"{k} 找不到筆數行")
+            continue
+        idx = min(cand, key=lambda j: abs(lines[j][2][1] - f["box"][1]))
+        ctx = []
+        for p, t, b in reversed(lines[:idx]):
+            if p < f["page"] - 1 or re.search(r"總.報筆數|總.{1,2}[：:]\s*新", t):
+                break
+            ctx.append(t)
+        if not re.search(COUNT_CTX[k], "".join(ctx)):
+            out.append(f"{k}={f['value']:g} p{f['page']} 上方無該節表頭，節次存疑")
+    return out
+
+
 def check(decl_id: int) -> dict:
     p = ROOT / f"{decl_id}.json"
     d = json.loads(p.read_text())
@@ -93,6 +134,8 @@ def check(decl_id: int) -> dict:
             agreed[k] = dict(f, method="vision_ocr+paddle_ocr", paddle_text=t)
         else:
             review.append(f"{k} Vision={f['value']} Paddle={got!r}（{t[-30:]}）")
+    if not review and not d.get("sections_ok"):
+        review += section_context(decl_id, {k: f for k, f in agreed.items() if f.get("box")})
     v = {k: f["value"] for k, f in agreed.items()}
     parts = ("stocks", "bonds", "funds", "other_securities")
     if "securities_total" in v and all(x in v for x in parts) and abs(sum(v[x] for x in parts) - v["securities_total"]) > 1:
