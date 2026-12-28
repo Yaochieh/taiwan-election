@@ -14,6 +14,7 @@
 使用者 2026-12-21 同意：議員改「兩套 OCR 一致即收、有疑義才目視」，縣市長仍是逐欄目視。
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -24,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from extract_asset_totals import ROOT as _R, lines_in_order, ocr, parse_amount  # noqa: E402,F401
 
 ROOT = Path("data/downloads/asset_totals")
-TMP = ROOT / "_dual.png"
+TMP = ROOT / f"_dual_{os.getpid()}.png"  # 每個程序各自一檔：平行跑時共用暫存檔會讀到別份的裁切圖
 ORDER = ["land_count", "building_count", "ship_count", "car_count", "aircraft_count",
          "cash", "deposits", "securities_total", "stocks", "bonds", "funds", "other_securities",
          "valuables", "insurance_count", "virtual_assets", "claims", "debts", "business_investment"]

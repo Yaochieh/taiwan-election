@@ -190,7 +190,7 @@ def reorient(decl_id: int) -> list[int]:
     """已渲染的頁面逐頁比較 0°／180° 的表單用語命中數，180° 明顯較多就轉正（覆寫 PNG）。
     render_and_ocr 的頁尾判斷在同一份 PDF 內方向混雜時會漏（陳亭妃、許淑華 p5）。"""
     flipped = []
-    tmp = ROOT / "_flip.png"
+    tmp = ROOT / f"_flip_{__import__('os').getpid()}.png"  # 每個程序各自一檔，平行跑才不會互蓋
     for p in sorted((ROOT / "pages" / str(decl_id)).glob("p*.png")):
         im = Image.open(p)
         im.rotate(180).save(tmp)
