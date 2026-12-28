@@ -138,7 +138,8 @@ def check(decl_id: int) -> dict:
         review += section_context(decl_id, {k: f for k, f in agreed.items() if f.get("box")})
     v = {k: f["value"] for k, f in agreed.items()}
     parts = ("stocks", "bonds", "funds", "other_securities")
-    if "securities_total" in v and all(x in v for x in parts) and abs(sum(v[x] for x in parts) - v["securities_total"]) > 1:
+    if "securities_total" in v and all(x in v for x in parts) and abs(sum(v[x] for x in parts) - v["securities_total"]) > 1 \
+            and not d.get("printed_mismatch"):
         review.append("有價證券總額≠四項合計 ≠")
     blank = [k for k in ORDER if k not in agreed]
     d["dual"] = {"agreed": sorted(agreed), "review": review}
