@@ -338,3 +338,14 @@ def test_2026_village_results(conn):
            WHERE r.election_id = 92 AND c.candidate_id IS NULL""").fetchall()
     assert orphan == [], orphan[:5]
     assert conn.execute("SELECT 1 FROM result_sources WHERE election_id=92").fetchone()
+
+
+def test_donation_org_donors_match_report_totals():
+    """政治獻金：結算表的營利事業捐贈收入＝明細彙總（匯入未漏列、未重複）。"""
+    conn = sqlite3.connect(DB)
+    bad = conn.execute("""
+        SELECT COUNT(*) FROM political_donation_reports r
+        LEFT JOIN (SELECT report_id, SUM(amount) s FROM political_donation_donors
+                   WHERE kind = 'business' GROUP BY 1) d USING (report_id)
+        WHERE ABS(COALESCE(r.inc_business, 0) - COALESCE(d.s, 0)) > 1""").fetchone()[0]
+    assert bad == 0

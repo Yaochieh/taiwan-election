@@ -724,6 +724,19 @@ def get_person_profile(name: str) -> dict:
                 WHERE c.name = ? AND ad.is_latest = 1
                 ORDER BY e.date DESC""", (name,)).fetchall()],
         }
+        profile["political_donations"] = [dict(r) for r in conn.execute("""
+            SELECT pdr.*, e.name AS candidate_election_name
+            FROM political_donation_reports pdr
+            JOIN candidates c ON c.candidate_id = pdr.candidate_id
+            JOIN elections e ON e.election_id = c.election_id
+            WHERE c.name = ? ORDER BY pdr.report_id""", (name,)).fetchall()]
+        for pd in profile["political_donations"]:
+            pd["top_donors"] = [dict(r) for r in conn.execute("""
+                SELECT kind, donor_name, amount, n_tx FROM political_donation_donors
+                WHERE report_id = ? ORDER BY amount DESC LIMIT 10""", (pd["report_id"],))]
+            pd["n_org_donors"] = conn.execute(
+                "SELECT COUNT(*) FROM political_donation_donors WHERE report_id = ?",
+                (pd["report_id"],)).fetchone()[0]
         for ad in profile["asset_declarations"]:
             rows = conn.execute(
                 "SELECT field, value, page FROM asset_declaration_totals WHERE decl_id = ?",
