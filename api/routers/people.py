@@ -4,6 +4,12 @@ from db import queries
 router = APIRouter()
 
 
+@router.get("/assets/overview")
+def asset_overview():
+    """2026 縣市長／議員候選人財產申報合計總覽（每人最新一份）。"""
+    return queries.get_asset_overview()
+
+
 @router.get("/{name}")
 def person_profile(name: str):
     """聚合同姓名候選人的所有參選紀錄、政見、政黨變遷。"""

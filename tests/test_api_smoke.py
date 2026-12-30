@@ -13,6 +13,7 @@ client = TestClient(app)
 
 SMOKE = [
     ("/health", None),
+    ("/people/assets/overview", None),
     ("/elections", None),
     ("/elections/cycles", None),
     ("/elections/48", "name"),

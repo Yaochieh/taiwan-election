@@ -1979,3 +1979,31 @@ def get_council_seats_by_county() -> list[dict]:
             """
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_asset_overview() -> list[dict]:
+    """2026 縣市長／議員候選人財產申報合計總覽（每人最新一份）。
+
+    金額為申報表各節印好的合計，股票、債券為面額，土地、建物只有筆數
+    沒有價額，所以不能加總成身價。空白／看不清的欄不在 totals 裡。
+    """
+    with get_connection() as conn:
+        rows = [dict(r) for r in conn.execute("""
+            SELECT ad.decl_id, c.name, ad.election_type, ad.district,
+                   p.name AS party, p.color_hex AS party_color,
+                   (SELECT MAX(er.elected) FROM election_results er
+                     WHERE er.candidate_id = ad.candidate_id) AS elected,
+                   ad.totals_note IS NOT NULL AS has_note
+            FROM asset_declarations ad
+            JOIN candidates c ON c.candidate_id = ad.candidate_id
+            LEFT JOIN parties p ON p.party_id = c.party_id
+            WHERE ad.is_latest = 1
+            ORDER BY ad.decl_id""").fetchall()]
+        totals: dict[int, dict] = {}
+        for r in conn.execute("SELECT decl_id, field, value FROM asset_declaration_totals"):
+            totals.setdefault(r["decl_id"], {})[r["field"]] = r["value"]
+        for r in rows:
+            r["elected"] = bool(r["elected"])
+            r["has_note"] = bool(r["has_note"])
+            r["totals"] = totals.get(r["decl_id"], {})
+        return rows
