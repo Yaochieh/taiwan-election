@@ -724,6 +724,38 @@ def get_person_profile(name: str) -> dict:
                 WHERE c.name = ? AND ad.is_latest = 1
                 ORDER BY e.date DESC""", (name,)).fetchall()],
         }
+        # 議會書面質詢（目前只有臺北市議會第 11–14 屆）：須該人確實是該屆臺北市議員參選人
+        profile["council_questions"] = []
+        for term, eids in COUNCIL_TERMS.items():
+            if not conn.execute(f"""
+                SELECT 1 FROM candidates c JOIN election_results er ON er.candidate_id = c.candidate_id
+                WHERE c.name = ? AND c.election_id IN ({",".join(map(str, eids))})
+                  AND er.elected = 1 AND COALESCE(NULLIF(c.district, ''), er.district) LIKE '臺北市%'""",
+                (name,)).fetchone():
+                continue
+            stats = conn.execute("""
+                SELECT COUNT(*) AS n, MIN(asked_on) AS first_on, MAX(asked_on) AS last_on
+                FROM council_written_questions
+                WHERE council = '臺北市議會' AND term = ? AND councillor = ?""", (term, name)).fetchone()
+            per = sorted(r[0] for r in conn.execute("""
+                SELECT COUNT(*) FROM council_written_questions
+                WHERE council = '臺北市議會' AND term = ? GROUP BY councillor""", (term,)))
+            depts = [dict(r) for r in conn.execute("""
+                SELECT dept, COUNT(*) AS n FROM council_written_questions
+                WHERE council = '臺北市議會' AND term = ? AND councillor = ?
+                GROUP BY dept ORDER BY n DESC""", (term, name))]
+            recent = [dict(r) for r in conn.execute("""
+                SELECT asked_on, dept, title FROM council_written_questions
+                WHERE council = '臺北市議會' AND term = ? AND councillor = ?
+                ORDER BY asked_on DESC LIMIT 8""", (term, name))]
+            profile["council_questions"].insert(0, {
+                "council": "臺北市議會", "term": term, "count": stats["n"],
+                "first_on": stats["first_on"], "last_on": stats["last_on"],
+                "median_all": per[len(per) // 2] if per else None, "n_councillors": len(per),
+                "rank": 1 + sum(1 for x in per if x > stats["n"]),
+                "by_dept": depts, "recent": recent,
+                "source_url": "https://gaz.tcc.gov.tw/search/dq/deptID/result.html",
+            })
         profile["political_donations"] = [dict(r) for r in conn.execute("""
             SELECT pdr.*, e.name AS candidate_election_name
             FROM political_donation_reports pdr
@@ -1992,6 +2024,10 @@ def get_council_seats_by_county() -> list[dict]:
             """
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# 臺北市議會屆次 → 選出該屆的 election_id（區域＋平地／山地原住民）
+COUNCIL_TERMS = {11: (22, 23, 25), 12: (31, 32, 34), 13: (40, 41, 43), 14: (93, 94, 95)}
 
 
 def get_asset_overview() -> list[dict]:

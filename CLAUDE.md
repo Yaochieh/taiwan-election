@@ -55,6 +55,11 @@ data/
 - `political_donation_reports` + `political_donation_donors` — 2022 地方選舉擬參選人政治獻金收支結算表 1,477 份
   （1,413 份對應到候選人）＋營利事業／人民團體／政黨捐贈者彙總（`import_political_donations.py`，監察院開放資料，
   可重跑；**不收個人捐贈者**）。2026 選舉的報告書依法投票日後三個月內申報，2027-03 後再匯入
+- `council_written_questions` — 臺北市議會書面質詢索引 25,051 題（第 10 屆 2006 起；日期／部門／題目／議員，不收內文；
+  `fetch_council_questions_taipei.py` 從議會電子公報檢索系統抓，可重跑）。個人頁依 `COUNCIL_TERMS` 對應該屆當選的臺北市議員。
+  其他 21 個議會系統各異，尚未做
+- `candidate_attributes` — 2026 縣市長／議員候選人出生年、性別、學歷分級 1,574 人（`import_2026_candidate_attributes.py`，
+  中選會審定開票 JSON）；供統計與日後前科比對（姓名＋出生年＋性別）用，個人頁的公報區塊已有同樣資訊
 - `election_milestones` — 選舉日曆（中選會法定時程）
 - `seats` / `platform_categories` — 仍被 `/parties/seats`、`import_platforms.py` 引用，**不要刪**（R4 決策）
 

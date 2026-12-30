@@ -349,3 +349,19 @@ def test_donation_org_donors_match_report_totals():
                    WHERE kind = 'business' GROUP BY 1) d USING (report_id)
         WHERE ABS(COALESCE(r.inc_business, 0) - COALESCE(d.s, 0)) > 1""").fetchone()[0]
     assert bad == 0
+
+
+def test_taipei_council_questions_cover_terms():
+    """臺北市議會書面質詢：第 11–14 屆都有資料，且 2022 選出的議員多數對得上姓名。"""
+    conn = sqlite3.connect(DB)
+    per_term = dict(conn.execute(
+        "SELECT term, COUNT(*) FROM council_written_questions WHERE council='臺北市議會' GROUP BY term"))
+    for term in (11, 12, 13, 14):
+        assert per_term.get(term, 0) > 2000, term
+    matched = conn.execute("""
+        SELECT COUNT(DISTINCT c.name) FROM candidates c
+        JOIN election_results er ON er.candidate_id = c.candidate_id
+        WHERE c.election_id IN (93, 94, 95) AND er.elected = 1
+          AND COALESCE(NULLIF(c.district, ''), er.district) LIKE '臺北市%'
+          AND c.name IN (SELECT councillor FROM council_written_questions WHERE term = 14)""").fetchone()[0]
+    assert matched >= 50

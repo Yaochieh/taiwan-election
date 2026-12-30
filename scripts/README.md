@@ -53,6 +53,8 @@
 | `fetch_wiki_background.py` | 維基百科簡介（標注來源為維基）|
 | `sync_open_data.py` | 政見追蹤開放資料同步（社宅/長照/都更）|
 | `seed_topic_data_sources.py` | 主題 → 政府開放資料 registry |
+| `fetch_council_questions_taipei.py` | 臺北市議會書面質詢索引（gaz.tcc.gov.tw，每頁 100 筆、間隔 1.5 秒，約 7 分鐘）|
+| `import_2026_candidate_attributes.py` | 2026 候選人出生年／性別／學歷（讀 2026-certified 快取）|
 | `import_political_donations.py` | 2022 地方選舉政治獻金收支結算表＋團體捐贈者（監察院 ardata，經 data.gov.tw；可重跑，`--no-download` 用本機 zip）|
 
 ### 5. 稽核（commit DB 前必跑）
